@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FISIOMOVE - Sistem Antrean Sinematik</title>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        // Tema Sinematik: Emas (Amber) dan Neon (Cyan)
+                        primary: '#f59e0b',   // Amber 500 (Gold)
+                        secondary: '#06b6d4', // Cyan 500 (Neon)
+                        darkbg: '#020617',    // Slate 950 (Latar sangat gelap)
+                        panel: '#0f172a',     // Slate 900 (Panel glass)
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Efek custom untuk scrollbar dan animasi */
+        body { background-color: #020617; color: #cbd5e1; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(51, 65, 85, 0.5);
+        }
+        
+        .glow-text { text-shadow: 0 0 15px rgba(245, 158, 11, 0.4); }
+        .glow-btn-primary { box-shadow: 0 0 15px rgba(245, 158, 11, 0.3); transition: all 0.3s ease; }
+        .glow-btn-primary:hover { box-shadow: 0 0 25px rgba(245, 158, 11, 0.6); }
+        .glow-btn-secondary { box-shadow: 0 0 15px rgba(6, 182, 212, 0.2); transition: all 0.3s ease; }
+        .glow-btn-secondary:hover { box-shadow: 0 0 25px rgba(6, 182, 212, 0.5); }
+        
+        .pulse-card { animation: pulse-border 2s infinite; border-color: #06b6d4; }
+        @keyframes pulse-border {
+            0% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(6, 182, 212, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0); }
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col bg-[url('https://www.transparenttextures.com/patterns/stardust.png')]">
+
+    <!-- Header -->
+    <header class="glass-panel sticky top-0 z-40 shadow-lg border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-yellow-600 flex items-center justify-center shadow-[0_0_15px_rgba(245,158,11,0.5)]">
+                        <i class="fa-solid fa-staff-snake text-slate-900 text-xl"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-amber-400 to-yellow-200 glow-text tracking-wide uppercase">FISIOMOVE</h1>
+                        <p class="text-[10px] text-slate-400 tracking-widest uppercase">Clinical Dashboard</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="text-right hidden sm:block">
+                        <p class="text-xs text-slate-400 uppercase tracking-widest" id="current-date">Memuat tanggal...</p>
+                        <p class="text-sm font-bold text-slate-200" id="current-time">00:00:00</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Kolom Kiri: Form Pendaftaran -->
+            <div class="lg:col-span-1">
+                <div class="glass-panel rounded-2xl shadow-xl overflow-hidden">
+                    <div class="bg-slate-800/50 px-5 py-4 border-b border-slate-700/50 flex items-center justify-between">
+                        <h2 class="text-sm font-bold text-slate-200 uppercase tracking-wider"><i class="fa-solid fa-user-plus text-primary mr-2"></i> Pasien Baru</h2>
+                    </div>
+                    
+                    <div class="p-5">
+                        <form id="form-pendaftaran" class="space-y-4">
+                            <!-- No RM -->
+                            <div>
+                                <label for="noRm" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">No. Rekam Medis</label>
+                                <div class="relative">
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                        <i class="fa-solid fa-id-card text-slate-500"></i>
+                                    </div>
+                                    <input type="text" id="noRm" name="noRm" required
+                                        class="block w-full pl-10 pr-3 py-2.5 bg-slate-900/80 border border-slate-700 rounded-lg text-white placeholder-slate-600 focus:ring-primary focus:border-primary sm:text-sm transition-all"
+                                        placeholder="Contoh: RM-00123">
+                                </div>
+                            </div>
+
+                            <!-- Nama Pasien -->
+                            <div>
+                                <label for="nama" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Nama Lengkap</label>
+                                <div class="relative">
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                        <i class="fa-regular fa-user text-slate-500"></i>
+                                    </div>
+                                    <input type="text" id="nama" name="nama" required
+                                        class="block w-full pl-10 pr-3 py-2.5 bg-slate-900/80 border border-slate-700 rounded-lg text-white placeholder-slate-600 focus:ring-primary focus:border-primary sm:text-sm transition-all"
+                                        placeholder="Nama Pasien">
+                                </div>
+                            </div>
+
+                            <!-- Keluhan & AI Triage -->
+                            <div>
+                                <label for="keluhan" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1 flex justify-between items-center">
+                                    <span>Keluhan (Opsional)</span>
+                                    <button type="button" onclick="analyzeSymptomsWithAI()" id="btn-ai" class="text-secondary hover:text-cyan-300 text-xs font-bold flex items-center gap-1.5 transition-all bg-cyan-950/50 hover:bg-cyan-900/80 px-2 py-1 rounded-md border border-cyan-800/50 shadow-[0_0_10px_rgba(6,182,212,0.15)]">
+                                        <i class="fa-solid fa-wand-magic-sparkles"></i> Asisten AI
+                                    </button>
+                                </label>
+                                <div class="relative">
+                                    <textarea id="keluhan" name="keluhan" rows="2"
+                                        class="block w-full px-3 py-2 bg-slate-900/80 border border-slate-700 rounded-lg text-white placeholder-slate-600 focus:ring-secondary focus:border-secondary sm:text-sm transition-all resize-none"
+                                        placeholder="Ketik keluhan pasien..."></textarea>
+                                </div>
+                                <!-- Tempat Hasil AI -->
+                                <div id="ai-result-container" class="hidden mt-2 p-3 bg-cyan-950/30 border border-secondary/30 rounded-lg text-xs shadow-[0_0_15px_rgba(6,182,212,0.1)] transition-all">
+                                    <div class="text-secondary font-bold mb-1 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-robot"></i> Rekomendasi Terapi AI:
+                                    </div>
+                                    <div id="ai-reasoning" class="text-slate-300 italic leading-relaxed"></div>
+                                </div>
+                            </div>
+
+                            <!-- Diagnosa Medis (Baru) -->
+                            <div>
+                                <label for="diagnosa" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Diagnosa / Kasus Fisioterapi</label>
+                                <div class="relative">
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                        <i class="fa-solid fa-notes-medical text-slate-500"></i>
+                                    </div>
+                                    <select id="diagnosa" name="diagnosa" required
+                                        class="block w-full pl-10 pr-3 py-2.5 bg-slate-900/80 border border-slate-700 rounded-lg text-white focus:ring-primary focus:border-primary sm:text-sm appearance-none transition-all">
+                                        <option value="" disabled selected class="text-slate-500">Pilih Diagnosa Medis...</option>
+                                        
+                                        <optgroup label="Muskuloskeletal (Tulang, Sendi & Otot)" class="bg-slate-800 text-white">
+                                            <option value="Low Back Pain (LBP) / Nyeri Punggung">Low Back Pain (LBP)</option>
+                                            <option value="Osteoarthritis (OA) Genu / Pengapuran Lutut">Osteoarthritis (OA) Genu</option>
+                                            <option value="Frozen Shoulder / Bahu Kaku">Frozen Shoulder</option>
+                                            <option value="Cervical Syndrome / Nyeri Leher">Cervical Syndrome</option>
+                                            <option value="HNP / Saraf Kejepit">HNP / Saraf Kejepit</option>
+                                            <option value="Sprain & Strain / Cedera Olahraga">Sprain & Strain (Cedera Olahraga)</option>
+                                            <option value="Plantar Fasciitis / Nyeri Tumit">Plantar Fasciitis</option>
+                                            <option value="Tennis / Golfer Elbow">Tennis / Golfer Elbow</option>
+                                            <option value="Post-Fraktur / Pasca Patah Tulang">Post-Fraktur / Pasca Patah Tulang</option>
+                                            <option value="Scoliosis">Scoliosis</option>
+                                        </optgroup>
+
+                                        <optgroup label="Neuromuskuler (Saraf)" class="bg-slate-800 text-white">
+                                            <option value="Post Stroke (Hemiparese/Hemiplegia)">Post Stroke (Hemiparese/Hemiplegia)</option>
+                                            <option value="Bell's Palsy / Kelemahan Wajah">Bell's Palsy</option>
+                                            <option value="Carpal Tunnel Syndrome (CTS)">Carpal Tunnel Syndrome (CTS)</option>
+                                            <option value="Cerebral Palsy (CP)">Cerebral Palsy (CP)</option>
+                                            <option value="Parkinson Disease">Parkinson Disease</option>
+                                            <option value="Guillain-Barre Syndrome (GBS)">Guillain-Barre Syndrome (GBS)</option>
+                                            <option value="Spinal Cord Injury (SCI)">Spinal Cord Injury (SCI)</option>
+                                        </optgroup>
+
+                                        <optgroup label="Kardiopulmonal (Jantung & Paru)" class="bg-slate-800 text-white">
+                                            <option value="Asma Bronkhial">Asma Bronkhial</option>
+                                            <option value="PPOK / COPD">PPOK / COPD</option>
+                                            <option value="Pneumonia / ISPA">Pneumonia / ISPA</option>
+                                            <option value="Post-Operasi Jantung (CABG)">Post-Operasi Jantung (CABG)</option>
+                                        </optgroup>
+
+                                        <optgroup label="Pediatri & Geriatri (Anak & Lansia)" class="bg-slate-800 text-white">
+                                            <option value="Delay Development / Tumbuh Kembang">Delay Development</option>
+                                            <option value="Down Syndrome">Down Syndrome</option>
+                                            <option value="Gangguan Keseimbangan / Vertigo">Gangguan Keseimbangan / Vertigo</option>
+                                            <option value="Kelemahan Otot (Sarkopenia)">Kelemahan Otot (Sarkopenia)</option>
+                                        </optgroup>
+
+                                        <optgroup label="Lainnya" class="bg-slate-800 text-white">
+                                            <option value="Kondisi Post-Operasi (General)">Kondisi Post-Operasi (General)</option>
+                                            <option value="Gangguan Postur Tubuh">Gangguan Postur Tubuh</option>
+                                            <option value="Lain-lain / Belum Terdiagnosis Spesifik">Lain-lain / Belum Terdiagnosis Spesifik</option>
+                                        </optgroup>
+                                    </select>
+                                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                                        <i class="fa-solid fa-chevron-down text-slate-500 text-xs"></i>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Terapis -->
+                            <div>
+                                <label for="terapis" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Pilih Terapis</label>
+                                <div class="relative">
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                        <i class="fa-solid fa-user-doctor text-slate-500"></i>
+                                    </div>
+                                    <select id="terapis" name="terapis" required
+                                        class="block w-full pl-10 pr-3 py-2.5 bg-slate-900/80 border border-slate-700 rounded-lg text-white focus:ring-primary focus:border-primary sm:text-sm appearance-none transition-all">
+                                        <option value="" disabled selected class="text-slate-500">Pilih Terapis...</option>
+                                       <option value="Dr. Riries (Sp. KFR)">Dr. Riries (Sp. KFR)</option>
+                                        <option value="Lagi Hastuti, Amd.Ft">Lagi Hastuti, Amd.Ft</option>
+                                        <option value="Dhita Nurfitriyah, Sst.Ft">Dhita Nurfitriyah, Sst.Ft</option>
+                                        <option value="Winni Mulyani, Amd.Ft">Winni Mulyani, Amd.Kes</option>
+                                        <option value="Arini Khusniyati, Amd.Kes">Arini Khusniyati, Amd.Kes</option>
+                                        <option value="Violy Joan Lamarang, S.Tr.Kes">Violy Joan Lamarang, S.Tr.Kes</option>
+                                        <option value="Reno Rizal Abrori, S.Tr.Kes">Reno Rizal Abrori, S.Tr.Kes</option>
+                                    </select>
+                                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                                        <i class="fa-solid fa-chevron-down text-slate-500 text-xs"></i>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Jenis Tindakan -->
+                            <div>
+                                <label for="tindakan" class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Jenis Terapi</label>
+                                <div class="relative">
+                                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                        <i class="fa-solid fa-heart-pulse text-slate-500"></i>
+                                    </div>
+                                    <select id="tindakan" name="tindakan" required
+                                        class="block w-full pl-10 pr-3 py-2.5 bg-slate-900/80 border border-slate-700 rounded-lg text-white focus:ring-primary focus:border-primary sm:text-sm appearance-none transition-all">
+                                        <option value="" disabled selected>Pilih Terapi...</option>
+                                        <option value="US,TENS,EXC,MASSAGE<">US,TENS,EXC,MASSAGE</option>
+                                        <option value="MWD,TENS,EXC,MASSAGE">MWD,TENS,EXC,MASSAGE</option>
+                                        <option value="IRR,ES,EXC GYM,Cycle">IRR,ES,EXC GYM,Cycle</option>
+                                        <option value="Rehabilitasi Pasca Operasi">Rehabilitasi Pasca Operasi</option>
+                                        <option value="Tapping/Kinesio">Tapping/Kinesio</option>
+                                    </select>
+                                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                                        <i class="fa-solid fa-chevron-down text-slate-500 text-xs"></i>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button type="submit" 
+                                class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-bold text-slate-900 bg-gradient-to-r from-primary to-amber-600 hover:from-amber-400 hover:to-amber-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary focus:ring-offset-slate-900 glow-btn-primary uppercase tracking-wider mt-6">
+                                <i class="fa-solid fa-paper-plane mr-2 my-auto"></i> Daftarkan Pasien
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kolom Kanan: Tabel Antrean -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Tabs -->
+                <div class="glass-panel p-2 rounded-xl flex gap-2 overflow-x-auto shadow-lg">
+                    <button onclick="switchTab('menunggu')" id="tab-menunggu" class="flex-1 py-2.5 px-4 text-center rounded-lg text-sm font-bold transition-all bg-primary/20 text-primary shadow-[0_0_10px_rgba(245,158,11,0.2)] border border-primary/50 uppercase tracking-wider">
+                        <i class="fa-regular fa-clock mr-1.5"></i> Menunggu <span id="count-menunggu" class="ml-1.5 bg-primary text-slate-900 py-0.5 px-2 rounded-full text-xs">0</span>
+                    </button>
+                    <button onclick="switchTab('proses')" id="tab-proses" class="flex-1 py-2.5 px-4 text-center rounded-lg text-sm font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 transition-all uppercase tracking-wider">
+                        <i class="fa-solid fa-spinner mr-1.5"></i> Proses <span id="count-proses" class="ml-1.5 bg-slate-700 text-slate-300 py-0.5 px-2 rounded-full text-xs">0</span>
+                    </button>
+                    <button onclick="switchTab('selesai')" id="tab-selesai" class="flex-1 py-2.5 px-4 text-center rounded-lg text-sm font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 transition-all uppercase tracking-wider">
+                        <i class="fa-solid fa-check-double mr-1.5"></i> Selesai <span id="count-selesai" class="ml-1.5 bg-slate-700 text-slate-300 py-0.5 px-2 rounded-full text-xs">0</span>
+                    </button>
+                </div>
+
+                <!-- Konten Tab -->
+                <div class="glass-panel rounded-2xl shadow-xl overflow-hidden border border-slate-700/50 flex flex-col h-[600px]">
+                    <div class="p-4 border-b border-slate-700/50 flex justify-between items-center bg-slate-800/30">
+                        <h2 id="table-title" class="text-sm font-bold text-slate-200 uppercase tracking-widest text-primary glow-text">Daftar Antrean Menunggu</h2>
+                        <button onclick="refreshData()" class="text-slate-400 hover:text-primary transition-colors" title="Muat Ulang Data">
+                            <i class="fa-solid fa-rotate-right"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- Tabel Wrapper -->
+                    <div class="flex-1 overflow-auto p-0">
+                        <table class="min-w-full divide-y divide-slate-700">
+                            <thead class="bg-slate-800/80 sticky top-0 backdrop-blur-md z-10">
+                                <tr>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-slate-300 uppercase tracking-wider">No</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-slate-300 uppercase tracking-wider">Pasien</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-slate-300 uppercase tracking-wider hidden sm:table-cell">Terapis</th>
+                                    <th scope="col" class="px-4 py-3 text-left text-xs font-bold text-slate-300 uppercase tracking-wider">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-body" class="divide-y divide-slate-800/50 bg-slate-900/30">
+                                <!-- Data akan dimuat melalui JavaScript -->
+                                <tr>
+                                    <td colspan="4" class="px-4 py-12 text-center text-slate-500">
+                                        <i class="fa-solid fa-circle-notch fa-spin text-3xl mb-3 text-slate-600"></i>
+                                        <p class="uppercase tracking-widest text-xs">Memuat Data Server...</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex flex-col items-center justify-center">
+        <div class="w-16 h-16 border-4 border-slate-700 border-t-primary rounded-full animate-spin glow-btn-primary"></div>
+        <p class="mt-4 text-slate-200 font-medium uppercase tracking-widest text-xs">Memproses Transmisi...</p>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-3 pointer-events-none">
+        <!-- Toasts dinamis muncul di sini -->
+    </div>
+
+    <!-- AUDIO (Untuk bunyi notifikasi sebelum panggil) -->
+    <audio id="bell-sound" preload="auto">
+        <source src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        // ==========================================
+        // MOCK BACKEND (Hanya untuk preview di browser luar Apps Script)
+        // ==========================================
+        let isMock = false;
+        let mockData = []; // Kosong pada awalnya
+
+        if (typeof google === 'undefined') {
+            isMock = true;
+            console.warn("Menjalankan dalam mode MOCK (tanpa server Google Apps Script)");
+            window.google = {
+                script: {
+                    run: {
+                        withSuccessHandler: function(callback) {
+                            this.successCallback = callback;
+                            return this;
+                        },
+                        withFailureHandler: function(callback) {
+                            this.failureCallback = callback;
+                            return this;
+                        },
+                        getAntreanData: function() {
+                            setTimeout(() => { this.successCallback(mockData); }, 500);
+                        },
+                        tambahPasienBaru: function(data) {
+                            setTimeout(() => {
+                                const newId = "ID-" + Math.floor(Math.random() * 10000);
+                                // Hitung nomor urut A-XXX
+                                const urut = mockData.length + 1;
+                                const noAntrean = "A-" + String(urut).padStart(3, '0');
+                                
+                                mockData.push({
+                                    id: newId,
+                                    waktuDaftar: new Date().toISOString(),
+                                    noAntrean: noAntrean,
+                                    noRm: data.noRm,
+                                    nama: data.nama,
+                                    diagnosa: data.diagnosa,
+                                    terapis: data.terapis,
+                                    tindakan: data.tindakan,
+                                    status: 'menunggu'
+                                });
+                                this.successCallback({ success: true, noAntrean: noAntrean });
+                            }, 600);
+                        },
+                        updateStatusPasienDiSheet: function(id, status) {
+                            setTimeout(() => {
+                                const index = mockData.findIndex(item => item.id === id);
+                                if (index !== -1) mockData[index].status = status;
+                                this.successCallback({ success: true });
+                            }, 500);
+                        }
+                    }
+                }
+            };
+        }
+
+        // ==========================================
+        // VARIABEL GLOBAL & STATE
+        // ==========================================
+        let currentTab = 'menunggu';
+        let antreanData = [];
+        let panggilAktifId = null; 
+
+        // ==========================================
+        // UTILITAS UI (Toast, Jam, Loading)
+        // ==========================================
+
+        // Update Jam & Tanggal Real-time
+        function updateDateTime() {
+            const now = new Date();
+            const timeOptions = { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+            const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            
+            document.getElementById('current-time').textContent = now.toLocaleTimeString('id-ID', timeOptions);
+            document.getElementById('current-date').textContent = now.toLocaleDateString('id-ID', dateOptions);
+        }
+        setInterval(updateDateTime, 1000);
+        updateDateTime();
+
+        // Tampilkan Notifikasi (Toast)
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            // Pewarnaan berdasarkan tipe (Cinematic theme)
+            const bgColors = {
+                'success': 'bg-slate-900 border-primary shadow-[0_0_15px_rgba(245,158,11,0.3)]',
+                'error': 'bg-slate-900 border-red-500 shadow-[0_0_15px_rgba(239,68,68,0.3)]',
+                'info': 'bg-slate-900 border-secondary shadow-[0_0_15px_rgba(6,182,212,0.3)]'
+            };
+            const iconColors = {
+                'success': 'text-primary fa-check-circle',
+                'error': 'text-red-500 fa-exclamation-circle',
+                'info': 'text-secondary fa-info-circle'
+            };
+
+            toast.className = `flex items-center w-full max-w-xs p-4 rounded-xl shadow border-l-4 ${bgColors[type]} text-slate-300 transition-all duration-300 transform translate-x-full opacity-0 glass-panel`;
+            toast.innerHTML = `
+                <div class="inline-flex items-center justify-center flex-shrink-0 w-8 h-8 rounded-lg bg-slate-800">
+                    <i class="fa-solid ${iconColors[type]}"></i>
+                </div>
+                <div class="ml-3 text-sm font-normal">${message}</div>
+            `;
+            
+            container.appendChild(toast);
+            
+            // Animasi masuk
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+                toast.classList.add('translate-x-0', 'opacity-100');
+            });
+
+            // Hilangkan setelah 3 detik
+            setTimeout(() => {
+                toast.classList.remove('translate-x-0', 'opacity-100');
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function toggleLoading(show) {
+            const overlay = document.getElementById('loading-overlay');
+            if (show) overlay.classList.remove('hidden');
+            else overlay.classList.add('hidden');
+        }
+
+        // ==========================================
+        // FITUR AI - GEMINI API (SMART TRIAGE)
+        // ==========================================
+        async function analyzeSymptomsWithAI() {
+            const keluhan = document.getElementById('keluhan').value.trim();
+            if (!keluhan) {
+                showToast('Silakan ketik keluhan pasien terlebih dahulu.', 'error');
+                return;
+            }
+
+            const btnAi = document.getElementById('btn-ai');
+            const aiContainer = document.getElementById('ai-result-container');
+            const aiReasoning = document.getElementById('ai-reasoning');
+            const dropdownTerapi = document.getElementById('tindakan');
+
+            // State loading
+            const originalBtnHtml = btnAi.innerHTML;
+            btnAi.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Menganalisis...';
+            btnAi.disabled = true;
+            btnAi.classList.add('opacity-70', 'cursor-not-allowed');
+
+            try {
+                // Catatan: Kunci API dibiarkan kosong agar disuntikkan secara dinamis oleh environment jika ada,
+                // Namun sebagai fall-back simulasi (jika API key tidak ada), kita akan mock response-nya
+                const apiKey = ""; 
+                
+                if (!apiKey) {
+                    // MOCK AI RESPONSE jika API Key tidak disediakan (agar UI tetap jalan)
+                    await new Promise(r => setTimeout(r, 1500));
+                    let terapiTerpilih = "Terapi Latihan";
+                    let alasan = "Berdasarkan keluhan yang diberikan, terapi latihan ringan direkomendasikan untuk memulihkan fungsi gerak dasar.";
+                    
+                    if(keluhan.toLowerCase().includes("nyeri") || keluhan.toLowerCase().includes("kesemutan")) {
+                        terapiTerpilih = "Elektroterapi";
+                        alasan = "Indikasi nyeri/neurologis mendasar; Elektroterapi (TENS) direkomendasikan untuk modulasi nyeri.";
+                    } else if (keluhan.toLowerCase().includes("kaku,Frozen Shoulder,Cervical Syndrome,OA Genu") || keluhan.toLowerCase().includes("sendi")) {
+                        terapiTerpilih = "Terapi Manipulasi";
+                        alasan = "Terdapat keluhan kekakuan sendi, Terapi Manipulasi dianjurkan untuk meningkatkan Range of Motion (ROM).";
+                    } 
+
+                    // Tampilkan mock hasil
+                    aiReasoning.textContent = `"${alasan}"`;
+                    aiContainer.classList.remove('hidden');
+                    
+                    let matchFound = false;
+                    for (let i = 0; i < dropdownTerapi.options.length; i++) {
+                        if (dropdownTerapi.options[i].value === terapiTerpilih) {
+                            dropdownTerapi.selectedIndex = i;
+                            matchFound = true; break;
+                        }
+                    }
+                    if (matchFound) {
+                        dropdownTerapi.classList.add('shadow-[0_0_15px_rgba(6,182,212,0.8)]', 'border-secondary');
+                        setTimeout(() => dropdownTerapi.classList.remove('shadow-[0_0_15px_rgba(6,182,212,0.8)]', 'border-secondary'), 3000);
+                        showToast(`AI merekomendasikan: ${terapiTerpilih}`, 'info');
+                    }
+                    return;
+                }
+
+                // LOGIKA ASLI FETCH GEMINI (Akan berjalan jika apiKey diisi)
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                const payload = {
+                    contents: [{ parts: [{ text: "Keluhan pasien: " + keluhan }] }],
+                    systemInstruction: {
+                        parts: [{ text: "Anda adalah asisten medis ahli fisioterapi. Berdasarkan keluhan, tentukan SATU terapi dari opsi: 'Terapi Latihan', 'Elektroterapi', 'Terapi Manipulasi', 'Rehabilitasi Pasca Operasi', 'Tapping/Kinesio'. Jika tidak jelas, pilih 'Terapi Latihan'. Berikan alasan klinis singkat (maks 2 kalimat)." }]
+                    },
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: { "terapi": { type: "STRING" }, "alasan": { type: "STRING" } },
+                            required: ["terapi", "alasan"]
+                        }
+                    }
+                };
+
+                const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                const result = await response.json();
+                
+                if (result.candidates && result.candidates[0].content) {
+                    const jsonString = result.candidates[0].content.parts[0].text;
+                    const aiData = JSON.parse(jsonString);
+                    
+                    aiReasoning.textContent = `"${aiData.alasan}"`;
+                    aiContainer.classList.remove('hidden');
+                    
+                    for (let i = 0; i < dropdownTerapi.options.length; i++) {
+                        if (dropdownTerapi.options[i].value === aiData.terapi) {
+                            dropdownTerapi.selectedIndex = i;
+                            dropdownTerapi.classList.add('shadow-[0_0_15px_rgba(6,182,212,0.8)]', 'border-secondary');
+                            setTimeout(() => dropdownTerapi.classList.remove('shadow-[0_0_15px_rgba(6,182,212,0.8)]', 'border-secondary'), 3000);
+                            showToast(`AI merekomendasikan: ${aiData.terapi}`, 'info');
+                            break;
+                        }
+                    }
+                }
+            } catch (error) {
+                console.error('AI Error:', error);
+                showToast('Gagal menganalisis dengan AI (Gunakan simulasi di atas jika API Key kosong).', 'error');
+            } finally {
+                btnAi.innerHTML = originalBtnHtml;
+                btnAi.disabled = false;
+                btnAi.classList.remove('opacity-70', 'cursor-not-allowed');
+            }
+        }
+
+        // ==========================================
+        // DATA HANDLING & APPS SCRIPT KONEKSI
+        // ==========================================
+
+        document.getElementById('form-pendaftaran').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const noRm = document.getElementById('noRm').value;
+            const nama = document.getElementById('nama').value;
+            const diagnosa = document.getElementById('diagnosa').value;
+            const terapis = document.getElementById('terapis').value;
+            const tindakan = document.getElementById('tindakan').value;
+
+            const newPatient = { noRm, nama, diagnosa, terapis, tindakan };
+            toggleLoading(true);
+
+            if (typeof google === 'undefined') {
+                // ... existing code (mock block)
+                console.warn("Mock Mode Active");
+                toggleLoading(false);
+                showToast("Mode simulasi: Pendaftaran berhasil (Mock).");
+            } else {
+                google.script.run
+                    .withSuccessHandler(function(response) {
+                        toggleLoading(false);
+                        if(response.success) {
+                            showToast(`Berhasil mendaftar! No Antrean: ${response.noAntrean}`);
+                            document.getElementById('form-pendaftaran').reset();
+                            document.getElementById('ai-result-container').classList.add('hidden');
+                            refreshData(); 
+                        } else {
+                            showToast('Gagal: ' + response.error, 'error');
+                        }
+                    })
+                    .withFailureHandler(function(error) {
+                        toggleLoading(false);
+                        showToast('Terjadi kesalahan jaringan.', 'error');
+                    })
+                    .tambahPasienBaru(newPatient);
+            }
+        });
+
+        function refreshData() {
+            const tableBody = document.getElementById('table-body');
+            tableBody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-slate-500"><i class="fa-solid fa-circle-notch fa-spin text-2xl mb-2 text-primary"></i><p class="text-xs uppercase tracking-widest">Sinkronisasi Database...</p></td></tr>`;
+            
+            google.script.run
+                .withSuccessHandler(function(data) {
+                    antreanData = data || [];
+                    renderTable();
+                })
+                .withFailureHandler(function(error) {
+                    tableBody.innerHTML = `<tr><td colspan="4" class="px-4 py-8 text-center text-red-500 text-sm">Gagal memuat data.</td></tr>`;
+                    showToast('Gagal mengambil data antrean.', 'error');
+                })
+                .getAntreanData();
+        }
+
+        function updateStatus(id, statusBaru) {
+            toggleLoading(true);
+            google.script.run
+                .withSuccessHandler(function(response) {
+                    toggleLoading(false);
+                    if(response.success) {
+                        if(statusBaru === 'proses') {
+                            showToast('Pasien masuk ruang terapi');
+                            panggilAktifId = id; 
+                        } else if(statusBaru === 'selesai') {
+                            showToast('Sesi terapi selesai');
+                            if(panggilAktifId === id) panggilAktifId = null;
+                        } else if(statusBaru === 'menunggu') {
+                            showToast('Status dikembalikan ke Menunggu');
+                            if(panggilAktifId === id) panggilAktifId = null;
+                        }
+                        refreshData();
+                    } else {
+                        showToast('Gagal update: ' + response.error, 'error');
+                    }
+                })
+                .withFailureHandler(function(error) {
+                    toggleLoading(false);
+                    showToast('Terjadi kesalahan.', 'error');
+                })
+                .updateStatusPasienDiSheet(id, statusBaru);
+        }
+
+        function switchTab(tabName) {
+            currentTab = tabName;
+            
+            // Reset tab styles (Cinematic)
+            const tabs = ['menunggu', 'proses', 'selesai'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    btn.className = `flex-1 py-2.5 px-4 text-center rounded-lg text-sm font-bold transition-all bg-${t==='menunggu'?'primary':t==='proses'?'secondary':'green-500'}/20 text-${t==='menunggu'?'primary':t==='proses'?'secondary':'green-400'} shadow-[0_0_10px_rgba(${t==='menunggu'?'245,158,11':t==='proses'?'6,182,212':'34,197,94'},0.2)] border border-${t==='menunggu'?'primary':t==='proses'?'secondary':'green-500'}/50 uppercase tracking-wider`;
+                } else {
+                    btn.className = 'flex-1 py-2.5 px-4 text-center rounded-lg text-sm font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 transition-all uppercase tracking-wider border border-transparent';
+                }
+            });
+
+            // Update title
+            const titles = {
+                'menunggu': '<span class="text-primary glow-text">Daftar Antrean Menunggu</span>',
+                'proses': '<span class="text-secondary drop-shadow-[0_0_8px_rgba(6,182,212,0.8)]">Pasien Dalam Proses Terapi</span>',
+                'selesai': '<span class="text-green-400 drop-shadow-[0_0_8px_rgba(34,197,94,0.8)]">Riwayat Selesai Hari Ini</span>'
+            };
+            document.getElementById('table-title').innerHTML = titles[tabName];
+
+            renderTable();
+        }
+
+        function renderTable() {
+            const tableBody = document.getElementById('table-body');
+            const dataToShow = antreanData.filter(item => item.status === currentTab);
+            
+            // Update counter badges
+            document.getElementById('count-menunggu').textContent = antreanData.filter(i => i.status === 'menunggu').length;
+            document.getElementById('count-proses').textContent = antreanData.filter(i => i.status === 'proses').length;
+            document.getElementById('count-selesai').textContent = antreanData.filter(i => i.status === 'selesai').length;
+
+            if (dataToShow.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="px-4 py-12 text-center text-slate-500">
+                            <div class="flex flex-col items-center justify-center">
+                                <i class="fa-solid fa-file-circle-check text-4xl mb-3 text-slate-700"></i>
+                                <p class="text-sm uppercase tracking-widest">Tidak ada pasien di kategori ini</p>
+                            </div>
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tableBody.innerHTML = '';
+            
+            dataToShow.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/40 transition-colors group";
+                
+                // Efek denyut biru (cyan) jika ini baris yang sedang dipanggil/diproses aktif
+                if (currentTab === 'proses' && item.id === panggilAktifId) {
+                    tr.classList.add('pulse-card', 'bg-cyan-900/20');
+                }
+
+                // Kolom No Antrean
+                const tdNo = document.createElement('td');
+                tdNo.className = "px-4 py-4 whitespace-nowrap";
+                tdNo.innerHTML = `<span class="px-2.5 py-1 inline-flex text-sm leading-5 font-bold rounded-md bg-slate-800 text-slate-200 border border-slate-600 shadow-inner group-hover:border-${currentTab==='menunggu'?'primary':currentTab==='proses'?'secondary':'green-500'}/50 transition-colors">${item.noAntrean}</span>`;
+
+                // Kolom Pasien
+                const tdPasien = document.createElement('td');
+                tdPasien.className = "px-4 py-4";
+                tdPasien.innerHTML = `
+                    <div class="flex items-center">
+                        <div class="ml-2">
+                            <div class="text-sm font-bold text-slate-200 group-hover:text-white">${item.nama}</div>
+                            <div class="text-[11px] font-medium text-secondary mt-1"><i class="fa-solid fa-stethoscope mr-1 text-[10px]"></i>${item.diagnosa || '-'}</div>
+                            <div class="text-[10px] text-slate-400 uppercase tracking-wider mt-0.5"><i class="fa-solid fa-heart-pulse mr-1"></i>${item.tindakan}</div>
+                        </div>
+                    </div>`;
+
+                // Kolom Terapis
+                const tdTerapis = document.createElement('td');
+                tdTerapis.className = "px-4 py-4 hidden sm:table-cell";
+                tdTerapis.innerHTML = `<div class="text-sm text-slate-300"><i class="fa-solid fa-user-doctor text-slate-600 mr-1"></i> ${item.terapis}</div>`;
+
+                // Kolom Aksi
+                const tdAksi = document.createElement('td');
+                tdAksi.className = "px-4 py-4 whitespace-nowrap text-sm font-medium";
+                
+                let aksiHtml = '';
+                if (currentTab === 'menunggu') {
+                    aksiHtml = `
+                        <div class="flex gap-2">
+                            <button onclick="panggilPasien('${item.id}', '${item.noAntrean}', '${item.nama}', '${item.terapis}')" class="px-3 py-1.5 bg-slate-800 text-primary border border-primary/30 rounded hover:bg-primary hover:text-slate-900 glow-btn-primary transition-all text-xs font-bold uppercase tracking-wider">
+                                <i class="fa-solid fa-bullhorn mr-1"></i> Panggil
+                            </button>
+                            <button onclick="updateStatus('${item.id}', 'proses')" class="px-3 py-1.5 bg-slate-800 text-secondary border border-secondary/30 rounded hover:bg-secondary hover:text-slate-900 glow-btn-secondary transition-all text-xs font-bold uppercase tracking-wider">
+                                <i class="fa-solid fa-play mr-1"></i> Proses
+                            </button>
+                        </div>`;
+                } else if (currentTab === 'proses') {
+                    aksiHtml = `
+                        <div class="flex gap-2">
+                            <button onclick="panggilPasien('${item.id}', '${item.noAntrean}', '${item.nama}', '${item.terapis}')" class="px-3 py-1.5 bg-cyan-900/30 text-cyan-400 border border-cyan-500/30 rounded hover:bg-cyan-500 hover:text-slate-900 transition-all text-xs font-bold uppercase tracking-wider">
+                                <i class="fa-solid fa-volume-high"></i>
+                            </button>
+                            <button onclick="updateStatus('${item.id}', 'selesai')" class="px-3 py-1.5 bg-slate-800 text-green-400 border border-green-500/30 rounded hover:bg-green-500 hover:text-slate-900 shadow-[0_0_10px_rgba(34,197,94,0.2)] transition-all text-xs font-bold uppercase tracking-wider">
+                                <i class="fa-solid fa-check mr-1"></i> Selesai
+                            </button>
+                            <button onclick="updateStatus('${item.id}', 'menunggu')" class="px-3 py-1.5 bg-slate-800 text-slate-400 border border-slate-600 rounded hover:bg-slate-700 transition-all text-xs" title="Batal Proses">
+                                <i class="fa-solid fa-rotate-left"></i>
+                            </button>
+                        </div>`;
+                } else if (currentTab === 'selesai') {
+                    aksiHtml = `
+                        <span class="inline-flex items-center px-2.5 py-1 rounded text-xs font-bold bg-green-900/30 text-green-400 border border-green-500/20 uppercase tracking-wider mr-2">
+                            <i class="fa-solid fa-check-double mr-1"></i> Selesai
+                        </span>
+                        <button onclick="updateStatus('${item.id}', 'proses')" class="text-slate-500 hover:text-primary transition-colors" title="Kembalikan ke Proses">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                        </button>
+                    `;
+                }
+                
+                tdAksi.innerHTML = aksiHtml;
+
+                tr.appendChild(tdNo);
+                tr.appendChild(tdPasien);
+                tr.appendChild(tdTerapis);
+                tr.appendChild(tdAksi);
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // ==========================================
+        // FITUR TEXT-TO-SPEECH (PANGGILAN)
+        // ==========================================
+        function panggilPasien(id, noAntrean, nama, terapis) {
+            panggilAktifId = id; 
+            
+            // Format teks yang akan dibaca
+            const textToSpeak = `Nomor antrean, ${noAntrean.replace('-', ' ')}. Pasien atas nama, ${nama}. Silakan menuju ruang terapi bersama, ${terapis}.`;
+            
+            // Mainkan nada bel
+            const bell = document.getElementById('bell-sound');
+            bell.currentTime = 0;
+            bell.play().catch(e => console.log("Audio autoplay dicegah browser"));
+
+            // Jeda sedikit setelah bel, lalu bicara
+            setTimeout(() => {
+                if ('speechSynthesis' in window) {
+                    const utterance = new SpeechSynthesisUtterance(textToSpeak);
+                    utterance.lang = 'id-ID';
+                    utterance.rate = 0.85; // Sedikit lebih lambat agar jelas
+                    utterance.pitch = 1;
+                    window.speechSynthesis.speak(utterance);
+                    
+                    showToast(`Memanggil: ${nama}`, 'info');
+                } else {
+                    showToast('Browser Anda tidak mendukung fitur suara.', 'error');
+                }
+            }, 1500);
+            
+            // Render ulang tabel untuk mengaktifkan animasi pulse jika di tab proses
+            if (currentTab === 'proses') {
+                renderTable();
+            }
+        }
+
+        // Load data pertama kali saat halaman dibuka
+        window.onload = function() {
+            refreshData();
+        };
+    </script>
+</body>
+</html>
